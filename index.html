@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Forecast Model</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c24;
+    --border: #1e2330;
+    --accent: #00d4aa;
+    --accent2: #4f8ef7;
+    --accent3: #f7c04f;
+    --accent4: #f75f7c;
+    --text: #e8eaf0;
+    --text-muted: #6b7280;
+    --text-dim: #9ca3af;
+    --positive: #00d4aa;
+    --negative: #f75f7c;
+    --glow: 0 0 30px rgba(0,212,170,0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BACKGROUND GRID */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 32px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 40px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-left h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 42px;
+    font-weight: 400;
+    line-height: 1;
+    background: linear-gradient(135deg, #e8eaf0 0%, #00d4aa 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+  }
+
+  .header-left .subtitle {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .live-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,212,170,0.4); }
+    50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(0,212,170,0); }
+  }
+
+  /* ASSUMPTIONS PANEL */
+  .assumptions-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent);
+    border-radius: 4px;
+    padding: 24px 28px;
+    margin-bottom: 28px;
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+
+  .assumptions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  .assumption-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .assumption-item label {
+    font-family: 'Syne', sans-serif;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .assumption-item .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .assumption-item input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .assumption-item input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(0,212,170,0.4);
+    transition: box-shadow 0.2s;
+  }
+
+  .assumption-item input[type="range"]:hover::-webkit-slider-thumb {
+    box-shadow: 0 0 16px rgba(0,212,170,0.7);
+  }
+
+  .assumption-item .val-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--accent);
+    text-align: right;
+    min-width: 54px;
+  }
+
+  .assumption-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* SUMMARY CARDS */
+  .summary-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .card.c1::before { background: var(--accent); }
+  .card.c2::before { background: var(--accent2); }
+  .card.c3::before { background: var(--accent3); }
+  .card.c4::before { background: var(--accent4); }
+
+  .card:hover { border-color: #2a3040; }
+
+  .card-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .card-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .card.c1 .card-value { color: var(--accent); }
+  .card.c2 .card-value { color: var(--accent2); }
+  .card.c3 .card-value { color: var(--accent3); }
+  .card.c4 .card-value { color: var(--accent4); }
+
+  .card-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .card-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 2px;
+    margin-left: 6px;
+  }
+
+  .card-delta.pos { background: rgba(0,212,170,0.12); color: var(--positive); }
+  .card-delta.neg { background: rgba(247,95,124,0.12); color: var(--negative); }
+
+  /* CHARTS ROW */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .chart-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .chart-wrap { position: relative; height: 240px; }
+
+  /* TABS */
+  .tabs-row {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    background: none;
+    border: none;
+    padding: 12px 22px;
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+
+  .tab-btn:hover { color: var(--text-dim); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* TABLES */
+  .table-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .fin-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .fin-table thead tr {
+    background: var(--surface2);
+  }
+
+  .fin-table th {
+    padding: 12px 16px;
+    text-align: right;
+    font-family: 'Syne', sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .fin-table th:first-child { text-align: left; }
+
+  .fin-table td {
+    padding: 9px 16px;
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    border-bottom: 1px solid rgba(30,35,48,0.6);
+  }
+
+  .fin-table td:first-child {
+    text-align: left;
+    color: var(--text);
+  }
+
+  .fin-table tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .row-section td {
+    background: var(--surface2) !important;
+    font-family: 'Syne', sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted) !important;
+    padding: 8px 16px 6px;
+  }
+
+  .row-total td {
+    font-weight: 500;
+    color: var(--text) !important;
+    border-top: 1px solid var(--border);
+    border-bottom: 2px solid var(--border);
+  }
+
+  .row-highlight td {
+    color: var(--accent) !important;
+    font-weight: 500;
+  }
+
+  .row-indent td:first-child { padding-left: 32px; color: var(--text-dim) !important; }
+
+  .pos-val { color: var(--positive) !important; }
+  .neg-val { color: var(--negative) !important; }
+  .accent-val { color: var(--accent3) !important; }
+
+  /* Year columns */
+  .yr-col { color: var(--text-dim); }
+  .yr-col.forecast { color: var(--accent2) !important; }
+
+  /* SECOND CHARTS ROW */
+  .charts-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .chart-wrap-sm { position: relative; height: 180px; }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-family: 'Syne', sans-serif;
+    letter-spacing: 0.08em;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* Legend */
+  .legend { display: flex; gap: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 9px; color: var(--text-muted); font-family: 'Syne', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  .waterfall-pos { color: var(--positive) !important; }
+  .waterfall-neg { color: var(--negative) !important; }
+
+  @media (max-width: 900px) {
+    .summary-cards { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .charts-row-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-left">
+      <h1>Financial Forecast</h1>
+      <div class="subtitle">3-Year Projection Model · FY2024 – FY2026</div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        Interactive Model
+      </div>
+      <div style="font-size:10px; color:var(--text-muted);">Adjust assumptions to update all projections</div>
+    </div>
+  </header>
+
+  <!-- ASSUMPTIONS -->
+  <div class="assumptions-panel">
+    <div class="panel-title">Model Assumptions</div>
+    <div class="assumptions-grid" id="assumptionsGrid"></div>
+  </div>
+
+  <!-- SUMMARY CARDS -->
+  <div class="summary-cards" id="summaryCards"></div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="charts-row">
+    <div class="chart-panel">
+      <div class="chart-header">
+        <span class="chart-title">Revenue & Profit Bridge</span>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Revenue</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Gross Profit</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>EBITDA</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Net Income</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="revenueChart"></canvas></div>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-header">
+        <span class="chart-title">Margin Profile</span>
+      </div>
+      <div class="chart-wrap"><canvas id="marginChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- FINANCIAL STATEMENTS TABS -->
+  <div class="table-panel">
+    <div class="tabs-row">
+      <button class="tab-btn active" onclick="switchTab('income')">Income Statement</button>
+      <button class="tab-btn" onclick="switchTab('balance')">Balance Sheet</button>
+      <button class="tab-btn" onclick="switchTab('cashflow')">Cash Flow</button>
+    </div>
+
+    <div id="income" class="tab-content active">
+      <table class="fin-table" id="incomeTable"></table>
+    </div>
+    <div id="balance" class="tab-content">
+      <table class="fin-table" id="balanceTable"></table>
+    </div>
+    <div id="cashflow" class="tab-content">
+      <table class="fin-table" id="cashflowTable"></table>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="charts-row-3">
+    <div class="chart-panel">
+      <div class="chart-header"><span class="chart-title">Cash Flow Components</span></div>
+      <div class="chart-wrap-sm"><canvas id="cashChart"></canvas></div>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-header"><span class="chart-title">Expense Breakdown (Y3)</span></div>
+      <div class="chart-wrap-sm"><canvas id="expenseChart"></canvas></div>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-header"><span class="chart-title">Working Capital Trend</span></div>
+      <div class="chart-wrap-sm"><canvas id="wcChart"></canvas></div>
+    </div>
+  </div>
+
+  <footer>
+    <span>FINANCIAL FORECAST MODEL · 3-YEAR PROJECTION</span>
+    <span>All figures in USD thousands · <span id="footerDate"></span></span>
+  </footer>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const state = {
+  baseRevenue: 12000,
+  revenueGrowth: 20,
+  grossMargin: 65,
+  opexGrowth: 12,
+  taxRate: 21,
+  capexPct: 5,
+  dsoTarget: 45,
+  dpoTarget: 30,
+};
+
+const assumptions = [
+  { key:'baseRevenue', label:'Base Revenue ($K)', min:1000, max:50000, step:500, fmt: v=>`$${(v/1000).toFixed(0)}M` },
+  { key:'revenueGrowth', label:'Revenue Growth (%)', min:0, max:60, step:1, fmt: v=>`${v}%` },
+  { key:'grossMargin', label:'Gross Margin (%)', min:20, max:90, step:1, fmt: v=>`${v}%` },
+  { key:'opexGrowth', label:'OpEx Growth (%)', min:0, max:40, step:1, fmt: v=>`${v}%` },
+  { key:'taxRate', label:'Tax Rate (%)', min:10, max:40, step:1, fmt: v=>`${v}%` },
+  { key:'capexPct', label:'CapEx (% Rev)', min:1, max:20, step:1, fmt: v=>`${v}%` },
+  { key:'dsoTarget', label:'DSO (days)', min:15, max:90, step:1, fmt: v=>`${v}d` },
+  { key:'dpoTarget', label:'DPO (days)', min:15, max:90, step:1, fmt: v=>`${v}d` },
+];
+
+// ─── COMPUTE ─────────────────────────────────────────────────────────────────
+function compute() {
+  const s = state;
+  const years = [2024, 2025, 2026];
+  const rev = years.map((y, i) => Math.round(s.baseRevenue * Math.pow(1 + s.revenueGrowth/100, i)));
+  const cogs = rev.map(r => Math.round(r * (1 - s.grossMargin/100)));
+  const gp = rev.map((r,i) => r - cogs[i]);
+
+  // OpEx: base of 30% of Y1 revenue, grows by opexGrowth%
+  const opexBase = Math.round(rev[0] * 0.30);
+  const opex = years.map((y,i) => Math.round(opexBase * Math.pow(1 + s.opexGrowth/100, i)));
+  const rnd = years.map((y,i) => Math.round(opex[i]*0.30));
+  const sga = years.map((y,i) => Math.round(opex[i]*0.45));
+  const other = years.map((y,i) => opex[i] - rnd[i] - sga[i]);
+
+  const ebitda = years.map((y,i) => gp[i] - opex[i]);
+  const da = rev.map(r => Math.round(r * 0.04)); // D&A ~4% rev
+  const ebit = ebitda.map((e,i) => e - da[i]);
+  const interest = [80, 70, 55]; // declining interest
+  const ebt = ebit.map((e,i) => e - interest[i]);
+  const tax = ebt.map(e => Math.max(0, Math.round(e * s.taxRate/100)));
+  const netIncome = ebt.map((e,i) => e - tax[i]);
+
+  // Balance Sheet
+  const ar = rev.map(r => Math.round(r * s.dsoTarget/365));
+  const inventory = cogs.map(c => Math.round(c * 0.10));
+  const prepaid = rev.map(r => Math.round(r * 0.02));
+  const ppe = [3200, 3200, 3200]; // base PPE
+  const capexAmt = rev.map(r => Math.round(r * s.capexPct/100));
+  const accDepreciation = [0, da[0], da[0]+da[1]];
+  const netPPE = ppe.map((p,i) => {
+    const c = i===0 ? capexAmt[0] : capexAmt[0]+capexAmt[1];
+    return p + capexAmt[i] - accDepreciation[i];
+  });
+  const cash = years.map((y,i) => {
+    const base = 2500;
+    const cumNI = netIncome.slice(0, i+1).reduce((a,b)=>a+b, 0);
+    const cumCapex = capexAmt.slice(0, i+1).reduce((a,b)=>a+b, 0);
+    return base + cumNI + (da[0]*(i+1)) - cumCapex;
+  });
+  const currentAssets = years.map((_,i) => cash[i] + ar[i] + inventory[i] + prepaid[i]);
+  const totalAssets = years.map((_,i) => currentAssets[i] + netPPE[i] + 800);
+
+  const ap = cogs.map(c => Math.round(c * s.dpoTarget/365));
+  const accrued = rev.map(r => Math.round(r * 0.04));
+  const currentLiab = years.map((_,i) => ap[i] + accrued[i] + 200);
+  const ltDebt = [1800, 1500, 1200];
+  const totalLiab = years.map((_,i) => currentLiab[i] + ltDebt[i]);
+  const equity = totalAssets.map((t,i) => t - totalLiab[i]);
+
+  // Cash Flow
+  const cfo = years.map((_,i) => {
+    const deltaAR = i===0 ? ar[0] - 1500 : ar[i]-ar[i-1];
+    const deltaInv = i===0 ? inventory[0]-300 : inventory[i]-inventory[i-1];
+    const deltaAP = i===0 ? ap[0]-350 : ap[i]-ap[i-1];
+    return netIncome[i] + da[i] - deltaAR - deltaInv + deltaAP;
+  });
+  const cfi = capexAmt.map(c => -c);
+  const cff = [500, -300, -400]; // net financing
+  const netCashflow = years.map((_,i) => cfo[i] + cfi[i] + cff[i]);
+
+  return {
+    years, rev, cogs, gp, opex, rnd, sga, other, ebitda, da, ebit, interest, ebt, tax, netIncome,
+    ar, inventory, prepaid, netPPE, cash, currentAssets, totalAssets,
+    ap, accrued, currentLiab, ltDebt, totalLiab, equity,
+    cfo, cfi, cff, netCashflow, capexAmt,
+    margins: {
+      gross: gp.map((g,i) => +(g/rev[i]*100).toFixed(1)),
+      ebitda: ebitda.map((e,i) => +(e/rev[i]*100).toFixed(1)),
+      net: netIncome.map((n,i) => +(n/rev[i]*100).toFixed(1)),
+    }
+  };
+}
+
+// ─── FORMAT ──────────────────────────────────────────────────────────────────
+const fmt = v => {
+  if (v === undefined || v === null) return '—';
+  const abs = Math.abs(v);
+  const neg = v < 0;
+  let s;
+  if (abs >= 1000000) s = `$${(v/1000000).toFixed(1)}B`;
+  else if (abs >= 1000) s = `$${(v/1000).toFixed(0)}M`;
+  else s = `$${v.toFixed(0)}K`;
+  return s;
+};
+const fmtPct = v => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+
+// ─── CHARTS ──────────────────────────────────────────────────────────────────
+let charts = {};
+
+const chartDefaults = () => ({
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#181c24', borderColor: '#1e2330', borderWidth: 1,
+    titleColor: '#9ca3af', bodyColor: '#e8eaf0',
+    titleFont: { family: 'Syne', size: 9 },
+    bodyFont: { family: 'DM Mono', size: 12 },
+    padding: 10,
+    callbacks: { label: ctx => ` ${fmt(ctx.raw)}` }
+  }},
+  scales: {
+    x: { grid: { color: 'rgba(30,35,48,0.8)', drawTicks: false }, ticks: { color: '#6b7280', font: { family: 'Syne', size: 9 } } },
+    y: { grid: { color: 'rgba(30,35,48,0.8)', drawTicks: false }, ticks: { color: '#6b7280', font: { family: 'DM Mono', size: 10 }, callback: v => fmt(v) }, border: { display: false } }
+  },
+  animation: { duration: 600, easing: 'easeOutQuart' },
+  responsive: true, maintainAspectRatio: false,
+});
+
+function initCharts(d) {
+  const labels = d.years.map(y=>`FY${y}`);
+
+  // Revenue chart
+  if (charts.revenue) charts.revenue.destroy();
+  charts.revenue = new Chart(document.getElementById('revenueChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Revenue', data: d.rev, backgroundColor: 'rgba(79,142,247,0.25)', borderColor: '#4f8ef7', borderWidth: 2, borderRadius: 3 },
+        { label:'Gross Profit', data: d.gp, backgroundColor: 'rgba(0,212,170,0.2)', borderColor: '#00d4aa', borderWidth: 2, borderRadius: 3 },
+        { label:'EBITDA', data: d.ebitda, backgroundColor: 'rgba(247,192,79,0.2)', borderColor: '#f7c04f', borderWidth: 2, borderRadius: 3 },
+        { label:'Net Income', data: d.netIncome, backgroundColor: 'rgba(247,95,124,0.2)', borderColor: '#f75f7c', borderWidth: 2, borderRadius: 3 },
+      ]
+    },
+    options: { ...chartDefaults(), plugins: { ...chartDefaults().plugins, legend: { display: false } } }
+  });
+
+  // Margin chart
+  if (charts.margin) charts.margin.destroy();
+  charts.margin = new Chart(document.getElementById('marginChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Gross Margin', data: d.margins.gross, borderColor:'#00d4aa', backgroundColor:'rgba(0,212,170,0.1)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#00d4aa' },
+        { label:'EBITDA Margin', data: d.margins.ebitda, borderColor:'#f7c04f', backgroundColor:'rgba(247,192,79,0.1)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#f7c04f' },
+        { label:'Net Margin', data: d.margins.net, borderColor:'#4f8ef7', backgroundColor:'rgba(79,142,247,0.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#4f8ef7' },
+      ]
+    },
+    options: {
+      ...chartDefaults(),
+      scales: {
+        x: chartDefaults().scales.x,
+        y: { ...chartDefaults().scales.y, ticks: { ...chartDefaults().scales.y.ticks, callback: v => `${v}%` } }
+      },
+      plugins: { ...chartDefaults().plugins, tooltip: { ...chartDefaults().plugins.tooltip, callbacks: { label: ctx => ` ${ctx.raw.toFixed(1)}%` } } }
+    }
+  });
+
+  // Cash flow chart
+  if (charts.cash) charts.cash.destroy();
+  charts.cash = new Chart(document.getElementById('cashChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Operating', data: d.cfo, backgroundColor: 'rgba(0,212,170,0.3)', borderColor:'#00d4aa', borderWidth:1, borderRadius:3 },
+        { label:'Investing', data: d.cfi, backgroundColor: 'rgba(247,95,124,0.3)', borderColor:'#f75f7c', borderWidth:1, borderRadius:3 },
+        { label:'Financing', data: d.cff, backgroundColor: 'rgba(247,192,79,0.3)', borderColor:'#f7c04f', borderWidth:1, borderRadius:3 },
+      ]
+    },
+    options: { ...chartDefaults(), plugins: { ...chartDefaults().plugins, legend: { display: false } } }
+  });
+
+  // Expense donut
+  const expData = [d.rnd[2], d.sga[2], d.other[2], d.cogs[2]];
+  if (charts.expense) charts.expense.destroy();
+  charts.expense = new Chart(document.getElementById('expenseChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['R&D','S&G&A','Other OpEx','COGS'],
+      datasets: [{ data: expData, backgroundColor:['#4f8ef7','#00d4aa','#f7c04f','#f75f7c'], borderWidth:0, hoverOffset:6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { display: true, position:'right', labels: { color:'#6b7280', font:{ family:'Syne', size:9 }, boxWidth:10, padding:8 } },
+        tooltip: { backgroundColor:'#181c24', borderColor:'#1e2330', borderWidth:1, bodyColor:'#e8eaf0', bodyFont:{family:'DM Mono',size:12}, callbacks:{ label: ctx => ` ${fmt(ctx.raw)}` } }
+      },
+      animation: { duration: 600 }
+    }
+  });
+
+  // Working capital
+  const wc = d.years.map((_,i) => d.currentAssets[i] - d.currentLiab[i]);
+  if (charts.wc) charts.wc.destroy();
+  charts.wc = new Chart(document.getElementById('wcChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Current Assets', data: d.currentAssets, borderColor:'#4f8ef7', backgroundColor:'rgba(79,142,247,0.1)', fill:true, tension:0.3, pointRadius:4, pointBackgroundColor:'#4f8ef7' },
+        { label:'Current Liab', data: d.currentLiab, borderColor:'#f75f7c', backgroundColor:'rgba(247,95,124,0.08)', fill:true, tension:0.3, pointRadius:4, pointBackgroundColor:'#f75f7c' },
+        { label:'Net WC', data: wc, borderColor:'#f7c04f', backgroundColor:'transparent', tension:0.3, pointRadius:4, pointBackgroundColor:'#f7c04f', borderDash:[4,3] },
+      ]
+    },
+    options: { ...chartDefaults(), plugins: { ...chartDefaults().plugins, legend: { display: false } } }
+  });
+}
+
+// ─── TABLES ──────────────────────────────────────────────────────────────────
+function buildRow(cells, cls='') {
+  return `<tr class="${cls}">${cells.map((c,i)=>`<td class="${i>0&&cls!=='row-section'?'yr-col forecast':''}">${c}</td>`).join('')}</tr>`;
+}
+
+function renderTables(d) {
+  const yh = d.years.map(y=>`FY${y}`);
+  const hRow = `<tr><th>Line Item</th>${yh.map(y=>`<th>${y}</th>`).join('')}</tr>`;
+
+  // INCOME STATEMENT
+  document.getElementById('incomeTable').innerHTML = `
+    <thead>${hRow}</thead><tbody>
+    ${buildRow(['Revenue', ...d.rev.map(fmt)], 'row-total')}
+    ${buildRow(['Cost of Goods Sold', ...d.cogs.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['Gross Profit', ...d.gp.map(fmt)], 'row-total row-highlight')}
+    ${buildRow(['Gross Margin %', ...d.margins.gross.map(v=>`${v}%`)], 'row-indent')}
+    <tr class="row-section"><td colspan="4">Operating Expenses</td></tr>
+    ${buildRow(['Research & Development', ...d.rnd.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['Sales, General & Admin', ...d.sga.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['Other Operating Expenses', ...d.other.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['Total OpEx', ...d.opex.map(v=>fmt(-v))], 'row-total')}
+    ${buildRow(['EBITDA', ...d.ebitda.map(fmt)], 'row-highlight')}
+    ${buildRow(['EBITDA Margin %', ...d.margins.ebitda.map(v=>`${v}%`)], 'row-indent')}
+    ${buildRow(['Depreciation & Amortization', ...d.da.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['EBIT', ...d.ebit.map(fmt)], 'row-total')}
+    ${buildRow(['Interest Expense', ...d.interest.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['EBT', ...d.ebt.map(fmt)], 'row-total')}
+    ${buildRow(['Income Tax', ...d.tax.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['Net Income', ...d.netIncome.map(fmt)], 'row-total row-highlight')}
+    ${buildRow(['Net Margin %', ...d.margins.net.map(v=>`${v}%`)], 'row-indent')}
+    </tbody>`;
+
+  // BALANCE SHEET
+  document.getElementById('balanceTable').innerHTML = `
+    <thead>${hRow}</thead><tbody>
+    <tr class="row-section"><td colspan="4">Current Assets</td></tr>
+    ${buildRow(['Cash & Equivalents', ...d.cash.map(fmt)], 'row-indent')}
+    ${buildRow(['Accounts Receivable', ...d.ar.map(fmt)], 'row-indent')}
+    ${buildRow(['Inventory', ...d.inventory.map(fmt)], 'row-indent')}
+    ${buildRow(['Prepaid & Other', ...d.prepaid.map(fmt)], 'row-indent')}
+    ${buildRow(['Total Current Assets', ...d.currentAssets.map(fmt)], 'row-total')}
+    <tr class="row-section"><td colspan="4">Non-Current Assets</td></tr>
+    ${buildRow(['Net PP&E', ...d.netPPE.map(fmt)], 'row-indent')}
+    ${buildRow(['Intangibles & Other', ...[800,800,800].map(fmt)], 'row-indent')}
+    ${buildRow(['Total Assets', ...d.totalAssets.map(fmt)], 'row-total row-highlight')}
+    <tr class="row-section"><td colspan="4">Current Liabilities</td></tr>
+    ${buildRow(['Accounts Payable', ...d.ap.map(fmt)], 'row-indent')}
+    ${buildRow(['Accrued Liabilities', ...d.accrued.map(fmt)], 'row-indent')}
+    ${buildRow(['Current Portion of Debt', ...[200,200,200].map(fmt)], 'row-indent')}
+    ${buildRow(['Total Current Liabilities', ...d.currentLiab.map(fmt)], 'row-total')}
+    <tr class="row-section"><td colspan="4">Long-Term Liabilities</td></tr>
+    ${buildRow(['Long-Term Debt', ...d.ltDebt.map(fmt)], 'row-indent')}
+    ${buildRow(['Total Liabilities', ...d.totalLiab.map(fmt)], 'row-total')}
+    <tr class="row-section"><td colspan="4">Shareholders' Equity</td></tr>
+    ${buildRow(['Total Equity', ...d.equity.map(fmt)], 'row-total row-highlight')}
+    ${buildRow(['Total Liabilities & Equity', ...d.totalAssets.map(fmt)], 'row-total')}
+    </tbody>`;
+
+  // CASH FLOW
+  document.getElementById('cashflowTable').innerHTML = `
+    <thead>${hRow}</thead><tbody>
+    <tr class="row-section"><td colspan="4">Operating Activities</td></tr>
+    ${buildRow(['Net Income', ...d.netIncome.map(fmt)], 'row-indent')}
+    ${buildRow(['Depreciation & Amortization', ...d.da.map(fmt)], 'row-indent')}
+    ${buildRow(['Changes in Working Capital', ...d.years.map((_,i)=>{
+      const delta = d.cfo[i] - d.netIncome[i] - d.da[i];
+      return `<span class="${delta>=0?'pos-val':'neg-val'}">${fmt(delta)}</span>`;
+    })], 'row-indent')}
+    ${buildRow(['Cash from Operations', ...d.cfo.map(fmt)], 'row-total row-highlight')}
+    <tr class="row-section"><td colspan="4">Investing Activities</td></tr>
+    ${buildRow(['Capital Expenditures', ...d.capexAmt.map(v=>fmt(-v))], 'row-indent')}
+    ${buildRow(['Cash from Investing', ...d.cfi.map(fmt)], 'row-total')}
+    <tr class="row-section"><td colspan="4">Financing Activities</td></tr>
+    ${buildRow(['Debt Issuance / (Repayment)', ...d.cff.map(fmt)], 'row-indent')}
+    ${buildRow(['Cash from Financing', ...d.cff.map(fmt)], 'row-total')}
+    ${buildRow(['Net Change in Cash', ...d.netCashflow.map(v=>`<span class="${v>=0?'pos-val':'neg-val'}">${fmt(v)}</span>`)], 'row-total row-highlight')}
+    ${buildRow(['Ending Cash Balance', ...d.cash.map(fmt)], 'row-total')}
+    </tbody>`;
+}
+
+// ─── SUMMARY CARDS ───────────────────────────────────────────────────────────
+function renderCards(d) {
+  const y3rev = d.rev[2], y1rev = d.rev[0];
+  const revGrowth = ((y3rev/y1rev-1)*100).toFixed(0);
+  const container = document.getElementById('summaryCards');
+  container.innerHTML = `
+    <div class="card c1">
+      <div class="card-label">Y3 Revenue</div>
+      <div class="card-value">${fmt(d.rev[2])}</div>
+      <div class="card-sub">3-Year CAGR <span class="card-delta pos">+${state.revenueGrowth}%</span></div>
+    </div>
+    <div class="card c2">
+      <div class="card-label">Y3 Gross Profit</div>
+      <div class="card-value">${fmt(d.gp[2])}</div>
+      <div class="card-sub">Margin <span class="card-delta pos">${d.margins.gross[2]}%</span></div>
+    </div>
+    <div class="card c3">
+      <div class="card-label">Y3 EBITDA</div>
+      <div class="card-value">${fmt(d.ebitda[2])}</div>
+      <div class="card-sub">Margin <span class="card-delta ${d.margins.ebitda[2]>=0?'pos':'neg'}">${d.margins.ebitda[2]}%</span></div>
+    </div>
+    <div class="card c4">
+      <div class="card-label">Y3 Net Income</div>
+      <div class="card-value">${fmt(d.netIncome[2])}</div>
+      <div class="card-sub">Margin <span class="card-delta ${d.margins.net[2]>=0?'pos':'neg'}">${d.margins.net[2]}%</span></div>
+    </div>`;
+}
+
+// ─── ASSUMPTIONS UI ──────────────────────────────────────────────────────────
+function buildAssumptions() {
+  const grid = document.getElementById('assumptionsGrid');
+  grid.innerHTML = assumptions.map(a => `
+    <div class="assumption-item">
+      <label>${a.label}</label>
+      <div class="assumption-row">
+        <div class="input-wrap" style="flex:1">
+          <input type="range" min="${a.min}" max="${a.max}" step="${a.step}" value="${state[a.key]}"
+            oninput="state['${a.key}']=+this.value; document.getElementById('val_${a.key}').textContent=assumptions.find(x=>x.key==='${a.key}').fmt(+this.value); update()">
+        </div>
+        <div class="val-display" id="val_${a.key}">${a.fmt(state[a.key])}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ─── UPDATE ──────────────────────────────────────────────────────────────────
+function update() {
+  const d = compute();
+  renderCards(d);
+  renderTables(d);
+  initCharts(d);
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+buildAssumptions();
+update();
+document.getElementById('footerDate').textContent = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+</script>
+</body>
+</html>
